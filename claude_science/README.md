@@ -54,7 +54,7 @@ sandbox backend that works on stateless HPC nodes. Neither has been raised yet.
 ## Shared install
 
 The lab keeps the binary at `/data/vazquez/ondemand/claude-science/` (group-readable):
-`claude-science`, the 136 MB single-file binary, v0.1.50.
+`claude-science`, the ~162 MB single-file binary, v0.1.76 (updated 2026-12-10 with `claude-science update`; the previous v0.1.50 is kept alongside as `claude-science-0.1.50.bak`). The app passes `--no-auto-update`, so when Anthropic retires a version the UI shows "Update required" and the shared binary has to be updated by hand the same way.
 
 `bin/` alongside it holds `bwrap` (bubblewrap 0.11.0, built from source — EL9 ships only 0.6.3) and
 `socat`, both of which the sandbox would need. They are kept for the day the sandbox becomes usable,
