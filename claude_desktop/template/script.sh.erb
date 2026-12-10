@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+# This script runs *inside* the Claude Desktop container, within the TurboVNC session.
+
+echo "TIMING - Starting main script at: $(date)"
+
+# Drop $HOME entries from PATH so a user's conda/.local binaries (dbus-launch,
+# python, a host `claude`, ...) can't hijack the session.
+export PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${HOME}" | paste -sd: -)"
+
+# The app's log goes in the session directory (next to output.log), not $HOME.
+LOG="${PWD}/claude-desktop.log"
+
+cd "${HOME}"
+
+# Use the container's own data dirs. The job inherits XDG_DATA_DIRS from the
+# host's environment modules (/apps/software/...), which hides the image's
+# /usr/share: Firefox then cannot find the .desktop file that registers Claude as
+# the claude:// handler, so "Open Claude" after sign-in silently does nothing
+# (and GTK cannot find its icons or settings schemas).
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+
+# Private runtime dir (sockets for D-Bus, the keyring and Electron).
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+chmod 700 "${XDG_RUNTIME_DIR}"
+
+# One D-Bus session for everything below. The keyring, the app and the browser
+# must all share it: Claude finds the keyring over D-Bus, and the claude://
+# sign-in callback reaches the running app through it.
+eval "$(dbus-launch --sh-syntax)"
+export DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+
+# Keyring. Claude keeps its sign-in in a Secret Service keyring; without one it
+# warns "Your sign-in won't be saved on this device" and you sign in every
+# session. There is nobody to type a keyring password into a batch job, so the
+# first time through we create the default keyring with NO password, i.e. as an
+# unencrypted file (mode 0600, readable only by you) -- the same file GNOME
+# writes if you leave its "Choose password for new keyring" prompt blank, which
+# is what users saw before this was pre-created. An existing keyring is left
+# alone (one with a real password would prompt to be unlocked). See the README.
+KEYRINGS="${HOME}/.local/share/keyrings"
+mkdir -p "${KEYRINGS}" && chmod 700 "${KEYRINGS}"
+if [ ! -e "${KEYRINGS}/default" ] && ! ls "${KEYRINGS}"/*.keyring >/dev/null 2>&1; then
+  ( umask 077
+    printf '[keyring]\ndisplay-name=Default Keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+      "$(date +%s)" > "${KEYRINGS}/Default_Keyring.keyring"
+    printf 'Default_Keyring' > "${KEYRINGS}/default" )
+  echo "Created an unencrypted default keyring at ${KEYRINGS} (see app README)"
+fi
+eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)"
+export GNOME_KEYRING_CONTROL
+
+# Scratch workspaces. With no folder chosen, a task works in a throwaway
+# workspace under ~/.config/Claude/scratch-workspaces (the app offers "Keep
+# these files? Save as environment" for anything worth keeping). Left there,
+# that piles up against the home quota, so point it at the cluster's per-user
+# scratch space instead; anything already there is moved across once.
+# Nothing to configure in the app itself: it has no setting for this location.
+SCRATCH_DIR="/scratch/${USER:0:1}/${USER}"
+CLAUDE_SCRATCH="${HOME}/.config/Claude/scratch-workspaces"
+if [ -d "${SCRATCH_DIR}" ] && [ -w "${SCRATCH_DIR}" ] && [ ! -L "${CLAUDE_SCRATCH}" ]; then
+  mkdir -p "${SCRATCH_DIR}/claude-scratch-workspaces" "$(dirname "${CLAUDE_SCRATCH}")"
+  if [ -d "${CLAUDE_SCRATCH}" ]; then
+    cp -a "${CLAUDE_SCRATCH}/." "${SCRATCH_DIR}/claude-scratch-workspaces/" \
+      && rm -rf "${CLAUDE_SCRATCH}"
+  fi
+  [ -e "${CLAUDE_SCRATCH}" ] || ln -s "${SCRATCH_DIR}/claude-scratch-workspaces" "${CLAUDE_SCRATCH}"
+fi
+[ -L "${CLAUDE_SCRATCH}" ] && echo "Scratch workspaces: ${CLAUDE_SCRATCH} -> $(readlink "${CLAUDE_SCRATCH}")"
+
+# Window manager only (no panel), as in the other VNC apps.
+(
+  export XDG_CONFIG_HOME="<%= session.staged_root.join("config") %>"
+  export XDG_CACHE_HOME="$(mktemp -d)"
+  xfwm4 --compositor=off --sm-client-disable &
+  xsetroot -solid "#262624"
+) &
+
+# Links (including the sign-in page) open in Firefox inside this session, and
+# Firefox hands the claude:// callback back to the app via xdg-open.
+export BROWSER=firefox
+
+# Electron in a VNC session: no GLX on the Xvnc display, so skip the GPU process
+# rather than letting it fail and fall back on every start.
+# --password-store: Chromium picks its secret store from the desktop
+# environment, and a bare xfwm4 session is not one it recognises, so it silently
+# falls back to "basic" (plaintext) storage and Claude warns "No system keyring
+# is available ... sign-in can't be saved", even with the keyring running.
+# Naming the backend makes it use the keyring (verified: it then writes its
+# "Chrome Safe Storage Control" item there, which it does not without the flag).
+CLAUDE_FLAGS=(--disable-gpu --password-store=gnome-libsecret)
+
+echo "TIMING - Starting Claude at: $(date)"
+echo "Cowork: /dev/kvm $( [ -w /dev/kvm ] && echo writable || echo NOT writable ), /dev/vhost-vsock $( [ -w /dev/vhost-vsock ] && echo writable || echo NOT writable )"
+
+# Maximize Claude's window to fill the VNC desktop each time it (re)appears;
+# xfwm4 otherwise places it at its saved size, partly off-screen.
+(
+  while :; do
+    wid="$(wmctrl -lx 2>/dev/null | awk '$3 ~ /com\.anthropic\.Claude/ {print $1; exit}')"
+    if [ -n "${wid}" ] && [ "${wid}" != "${last_wid:-}" ]; then
+      wmctrl -i -r "${wid}" -b add,maximized_vert,maximized_horz && last_wid="${wid}"
+    fi
+    sleep 2
+  done
+) &
+
+# Keep Claude running: if it is closed (or exits), start it again so the VNC
+# desktop is never left empty. Rapid repeated exits stop the loop and leave an
+# xterm open with the log, rather than spinning.
+fails=0
+while :; do
+  start=$(date +%s)
+  set -x
+  claude-desktop "${CLAUDE_FLAGS[@]}" >>"${LOG}" 2>&1
+  set +x
+  if [ $(( $(date +%s) - start )) -lt 20 ]; then fails=$((fails + 1)); else fails=0; fi
+  if [ "${fails}" -ge 3 ]; then
+    echo "Claude exited 3 times in a row within 20 s -- giving up; see ${LOG}"
+    xterm -title "Claude Desktop failed to start" -e bash -c "tail -n 60 '${LOG}'; echo; echo 'See ${LOG}'; exec bash" &
+    break
+  fi
+  sleep 2
+done
+
+# Keep the desktop alive so the session does not end underneath the user.
+sleep infinity
