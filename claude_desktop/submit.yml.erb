@@ -1,0 +1,51 @@
+<%-
+  # Nodes WITHOUT /dev/kvm (Cowork's VM cannot start there), from a probe of every
+  # node in these partitions on 2026-12-10. Six nodes were down/reserved and not
+  # probed (030, 039, 058, 059, 063, 080); they are allowed, and the session log
+  # reports whether /dev/kvm is usable. Re-probe and update if MGB changes nodes.
+  no_kvm_nodes = "erishpc-compute-[004,006,015,017,019,021,032-038,044,051-053,055-057,064-067,077-078]"
+-%>
+---
+batch_connect:
+  # OOD's VNC template: starts TurboVNC + websockify/noVNC, then runs the
+  # generated session script (the "%s" below) inside our container.
+  template: vnc
+  script_wrapper: |
+    set -x
+    # Apptainer is a module on ERIS Nucleus (not on the base PATH)
+    module load Apptainer/1.4.2-1.el9 2>/dev/null || module load singularity/latest 2>/dev/null || true
+    CONTAINER_CMD="$(command -v apptainer || command -v singularity)"
+
+    # Bind data/home/scratch filesystems so Claude can reach your files.
+    # $HOME (/PHShome/<user>) is a symlink into /PHShome_actual -- bind both.
+    # /scratch holds Claude's scratch workspaces (see script.sh.erb).
+    export APPTAINER_BINDPATH="/data,/PHShome,/PHShome_actual,/scratch"
+    export SINGULARITY_BINDPATH="${APPTAINER_BINDPATH}"
+
+    cat << "EOF" > container.sh
+    # TurboVNC binaries live under /opt/TurboVNC/bin inside the image
+    export PATH="$PATH:/opt/TurboVNC/bin"
+    # websockify is pip-installed at /usr/local/bin here (OOD's default is /opt/websockify/run)
+    export WEBSOCKIFY_CMD=/usr/local/bin/websockify
+    %s
+    EOF
+    chmod u+x container.sh
+
+    "${CONTAINER_CMD}" exec "<%= claude_image %>" /bin/bash "$(readlink -f container.sh)"
+
+script:
+  native:
+    - "--partition"
+    - "<%= queue %>"
+    - "--nodes"
+    - "1"
+    - "--ntasks"
+    - "<%= num_cores.to_i %>"
+    - "--mem"
+    - "<%= memory.to_i %>G"
+    - "--time"
+    - "<%= num_hours.to_i %>:00:00"
+    <%- if cowork_node.to_s == "1" -%>
+    - "--exclude"
+    - "<%= no_kvm_nodes %>"
+    <%- end -%>

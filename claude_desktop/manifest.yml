@@ -1,0 +1,9 @@
+---
+name: Claude Desktop
+category: Interactive Apps
+subcategory: Servers
+role: batch_connect
+description: |
+  Launch Anthropic's Claude desktop app (Linux beta) -- chat, Cowork and Claude
+  Code in one window -- inside a VNC session on an ERIS Nucleus compute node, with
+  your /data and home directories available to it. Sign in with your Claude account.
