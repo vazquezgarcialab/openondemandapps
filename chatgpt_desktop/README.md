@@ -28,13 +28,31 @@ Click **Continue to sign in**. The page opens in Firefox in the same VNC desktop
 through `127.0.0.1:1455` on the node. There is no taskbar: **Alt+Tab** switches windows. If someone else on
 the same node is using port 1455, sign-in may fail; start a new session or use **Sign in another way**.
 
+If Google rejects a password typed into the remote desktop, use "Try another way", or sign in with a code
+from your own computer:
+
+```bash
+module load Apptainer/1.4.2-1.el9
+CODEX_HOME=~/.config/chatgpt-desktop/codex apptainer exec -B /data \
+  /data/vazquez/users/iv064/ondemand/images/chatgpt-desktop/chatgpt-desktop.sif \
+  /usr/lib/chatgpt/resources/codex login --device-auth
+```
+
 ## Where things are kept
 
 | What | Where |
 |---|---|
-| Settings, login, chat state | `~/.config/chatgpt-desktop/` (about 150 MB at first launch; owner only) |
-| Browser cache and Codex runtime (about 400 MB) | `/scratch/<first letter>/<user>/chatgpt-desktop-cache/` |
+| Settings, login, chat state (about 700 MB, owner only) | `/data/vazquez/users/<you>/.chatgpt-desktop/`, linked from `~/.config/chatgpt-desktop`; in home if you have no folder there |
+| Browser cache and Codex runtime (about 3 GB) | `/scratch/<first letter>/<user>/chatgpt-desktop-cache/` |
 | Stored secrets | GNOME keyring in `~/.local/share/keyrings/`, shared with `claude_desktop`: no password, protected only by file permissions |
+
+If `~/.config/chatgpt-desktop` is already a real folder, the launcher leaves it alone. To move it off your
+home quota, end the session first, then:
+
+```bash
+mv ~/.config/chatgpt-desktop /data/vazquez/users/$USER/.chatgpt-desktop &&
+  ln -s /data/vazquez/users/$USER/.chatgpt-desktop ~/.config/chatgpt-desktop
+```
 
 A Codex CLI's `~/.codex` is not used or changed, so the two have separate logins and settings. The app
 always downloads its runtime to `~/.cache/codex-runtimes`, so the launcher makes that a link to scratch
