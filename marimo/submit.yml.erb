@@ -3,14 +3,14 @@
   mem   = memory.to_i
   hours = num_hours.to_i
   # GPU partitions and their limits, from `scontrol -a show partition`. Both are
-  # reserved for GPU jobs (QOS `gpu_required`), so a listed partition always gets
+  # reserved for GPU jobs (partition QOS requires >= 1 GPU), so a listed partition always gets
   # at least one GPU, capped at the per-node count, and wall time clamped to its
   # MaxTime; any other partition never gets --gpus. This holds whatever the
   # form's dynamic JS left in the fields. Update the table when MGB changes a
-  # partition (or renames devel-gpu).
+  # partition (or renames gpu-h200).
   gpu_partitions = {
-    "gpu-l40s"  => { max_gpus: 2, max_hours: 8 },    # 2x L40S per node, open to all
-    "devel-gpu" => { max_gpus: 8, max_hours: 336 },  # 8x H200 per node, by request
+    "gpu-l40s" => { max_gpus: 2, max_hours: 8 },    # 2x L40S per node, open to all
+    "gpu-h200" => { max_gpus: 8, max_hours: 12 },   # 8x H200 per node, by request
   }
   part  = gpu_partitions[queue.to_s]
   gpus  = part ? num_gpus.to_i.clamp(1, part[:max_gpus]) : 0
