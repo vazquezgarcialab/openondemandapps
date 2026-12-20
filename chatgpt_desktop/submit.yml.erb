@@ -15,6 +15,9 @@ batch_connect:
     export APPTAINER_BINDPATH="/data,/PHShome,/PHShome_actual,/scratch"
     export SINGULARITY_BINDPATH="${APPTAINER_BINDPATH}"
 
+    # Needs squeue, so it runs here on the host rather than in before.sh
+    bash clear-stale-lock.sh || true
+
     cat << "EOF" > container.sh
     # TurboVNC binaries live under /opt/TurboVNC/bin inside the image
     export PATH="$PATH:/opt/TurboVNC/bin"

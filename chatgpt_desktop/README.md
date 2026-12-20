@@ -17,13 +17,15 @@ on 2026-12-20 with the bundled `codex` 0.179.0-alpha.5.1, inside the container:
 | Default sandbox | `bwrap: Can't bind mount /oldroot/ on /newroot/` |
 | `use_legacy_landlock` (deprecated) | refuses: "requires bubblewrap" |
 
-So Codex retries each command **outside the sandbox**, with your full access to `/data`, `/scratch` and your
-home directory. In our test the app was set to **auto-review**: a second AI model decides on those retries, not
-you, and `hostname` was approved and run within 3 seconds.
+What happens next depends on the app's approval setting (recorded in the session files on 2026-12-20):
 
-Before using Codex on real files, change the app's approval setting so it asks you each time, and read each
-command before approving it. Do not choose full access. The launcher does not change this setting. For agent
-work on cluster files, `claude_desktop` is the tested option.
+| Approval setting | Result |
+|---|---|
+| Auto-review (a second AI model decides) | The command is retried **outside the sandbox** with your full access to `/data`, `/scratch` and home. `hostname` was approved and run within 3 seconds, without asking the user |
+| Approvals by the user | Codex was not allowed to ask to leave the sandbox, so every command and file edit failed |
+
+Neither gives you isolation or a say over each command, so use this app for **chat only**. Full access removes
+the checks altogether; do not choose it. For agent work on cluster files, use `claude_desktop`.
 
 ## Signing in
 
@@ -92,5 +94,5 @@ it to `/data/vazquez/ondemand/images/` before offering the app to the lab.
 
 - **Works:** signing in, staying signed in between sessions, chat, and Codex running `hostname` (outside its
   sandbox, see above).
-- **Not tested:** real Codex tasks, the approval setting that asks you each time, and clearing a leftover app
-  lock in a real session.
+- **Does not work safely:** Codex running commands or editing files (see above).
+- **Not tested:** clearing a leftover app lock in a real session.
