@@ -27,10 +27,10 @@ use a CUDA build of PyTorch/JAX/TensorFlow in the conda env the **marimo binary*
 Partition limits (from `scontrol show partition gpu-l40s`): 1 node per job, max 2 GPUs, 8 h wall time,
 and at most two of your jobs running at once.
 
-**H200 (by request).** Once MGB has granted you access to the H200 partition (`devel-gpu`: 8 × H200 of
-141 GB and ~2 TB RAM per node, 14-day wall time), an **H200** option appears in the partition list by
+**H200 (by request).** Once MGB has granted you access to the H200 partition (`gpu-h200`: 8 × H200 of
+141 GB and ~2 TB RAM per node, 12 h wall time), an **H200** option appears in the partition list by
 itself — the form checks the partition's `AllowGroups` against your groups each time it loads. Until then
-it's not shown, because Slurm would reject the job. Request access through the form in MGB's H200 announcement.
+it's not shown, because Slurm would reject the job. To request access, see [H200 (by request)](../README.md#h200-by-request).
 
 ## Prerequisites on ERIS Nucleus
 
