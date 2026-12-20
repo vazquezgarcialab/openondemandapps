@@ -2,13 +2,28 @@
 
 Anthropic's [Claude desktop app](https://code.claude.com/docs/en/desktop-linux) (Linux beta) in a VNC
 session on a Nucleus **compute node**: chat, Cowork and Claude Code in one window, with `/data` and your
-home directory available to it. It replaces the `claude_science` app — the standalone Claude Science
-app closes on 2026-12-16, and Claude Science now runs inside Claude as a plugin (turned on per
-organization; see Anthropic's
-[migration FAQ](https://claude.com/docs/claude-science/migration-faq)).
+home directory available to it. It replaces the retired
+`claude_science` app (see [Coming from the Claude Science app](#coming-from-the-claude-science-app)).
 
 For Claude Code alone, the `vscode` / `vscode_tunnel` apps already work: install the Claude Code
 extension from the marketplace, or run `claude` in the terminal. This app is for the full desktop app.
+
+## Coming from the Claude Science app
+
+Anthropic ended access to the standalone Claude Science app on 2026-12-16 (Enterprise plans:
+2027-01-08), so the `claude_science` OnDemand app was removed from this repo. Claude Science continues
+in beta inside Claude; on Team and Enterprise plans an Owner has to turn it on. Check
+<https://claude.ai/science> for your account.
+
+**Old work is not deleted, but does not move by itself.** Keep your Claude Science data directory
+(`~/.claude-science`, or the one you set in the form). To copy projects into Claude, make sure no
+Claude Science session is running, go to <https://claude.ai/move-claude-science> and choose the `orgs`
+folder inside that directory. This uploads a copy. Files over 250 MB, saved credentials and connector
+sign-ins are among the things that stay behind, and on Team and Enterprise an admin may have to allow
+it first. Details: [migration FAQ](https://claude.com/docs/claude-science/migration-faq).
+
+**Claude Science in Claude runs code in the cloud by default**, not on the compute node as the old app
+did. Check where a session runs before using it with cluster data.
 
 ## Form options
 
