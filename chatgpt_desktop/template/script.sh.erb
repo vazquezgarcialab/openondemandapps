@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+
+# This script runs *inside* the ChatGPT Desktop container, within the TurboVNC session.
+# Same structure as claude_desktop; see its README for why each session fix exists.
+
+echo "TIMING - Starting main script at: $(date)"
+
+# Drop $HOME entries from PATH so a user's own binaries (dbus-launch, a host
+# `codex`, ...) can't hijack the session.
+export PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${HOME}" | paste -sd: -)"
+LOG="${PWD}/chatgpt-desktop.log"
+cd "${HOME}"
+
+# The image's own data dirs, not the host modules' (else no link handlers).
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+chmod 700 "${XDG_RUNTIME_DIR}"
+
+# Keep this app's state to itself:
+#  - CODEX_HOME: not ~/.codex, so a Codex CLI's settings and login are untouched.
+#  - XDG_CONFIG_HOME: the app writes a mimeapps.list; in ~/.config that would
+#    change link handling for other apps (e.g. claude_desktop's sign-in).
+#  - XDG_CACHE_HOME: browser caches go to scratch, off the home quota.
+STATE="${HOME}/.config/chatgpt-desktop"
+export XDG_CONFIG_HOME="${STATE}/config" CODEX_HOME="${STATE}/codex"
+mkdir -p "${XDG_CONFIG_HOME}" "${CODEX_HOME}" && chmod 700 "${STATE}" "${CODEX_HOME}"
+SCRATCH_DIR="/scratch/${USER:0:1}/${USER}"
+if [ -d "${SCRATCH_DIR}" ] && [ -w "${SCRATCH_DIR}" ]; then
+  export XDG_CACHE_HOME="${SCRATCH_DIR}/chatgpt-desktop-cache"
+else
+  export XDG_CACHE_HOME="$(mktemp -d)"
+fi
+mkdir -p "${XDG_CACHE_HOME}" && chmod 700 "${XDG_CACHE_HOME}"
+# The app downloads a runtime (hundreds of MB) to ~/.cache/codex-runtimes whatever
+# XDG_CACHE_HOME says, so link that to the cache too. A real directory (e.g. from
+# a Codex install of your own) is left alone.
+RUNTIMES="${HOME}/.cache/codex-runtimes"
+mkdir -p "${HOME}/.cache"
+if [ ! -e "${RUNTIMES}" ] || [ -L "${RUNTIMES}" ]; then
+  mkdir -p "${XDG_CACHE_HOME}/codex-runtimes"
+  ln -sfn "${XDG_CACHE_HOME}/codex-runtimes" "${RUNTIMES}"
+fi
+echo "State: ${STATE}; cache: ${XDG_CACHE_HOME}"
+
+# The app registers itself for http/https as well as codex://. Web links,
+# including the sign-in page, must open in Firefox.
+export BROWSER=firefox
+cat > "${XDG_CONFIG_HOME}/mimeapps.list" <<'MIME'
+[Default Applications]
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+text/html=firefox.desktop
+x-scheme-handler/codex=chatgpt.desktop
+MIME
+
+eval "$(dbus-launch --sh-syntax)"
+export DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+
+# Default keyring without a password (mode 0600), created only if there is none.
+KEYRINGS="${HOME}/.local/share/keyrings"
+mkdir -p "${KEYRINGS}" && chmod 700 "${KEYRINGS}"
+if [ ! -e "${KEYRINGS}/default" ] && ! ls "${KEYRINGS}"/*.keyring >/dev/null 2>&1; then
+  ( umask 077
+    printf '[keyring]\ndisplay-name=Default Keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+      "$(date +%s)" > "${KEYRINGS}/Default_Keyring.keyring"
+    printf 'Default_Keyring' > "${KEYRINGS}/default" )
+  echo "Created an unencrypted default keyring at ${KEYRINGS} (see app README)"
+fi
+eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)"
+export GNOME_KEYRING_CONTROL
+
+(
+  export XDG_CONFIG_HOME="<%= session.staged_root.join("config") %>"
+  export XDG_CACHE_HOME="$(mktemp -d)"
+  xfwm4 --compositor=off --sm-client-disable &
+  xsetroot -solid "#262624"
+) &
+
+# Keep the main window maximized. Asking once is not enough: the app sets its own
+# size after the window appears, which undoes it.
+(
+  while :; do
+    wid="$(wmctrl -lx 2>/dev/null | awk '/\.Chatgpt /{print $1; exit}')"
+    if [ -n "${wid}" ] && ! xprop -id "${wid}" _NET_WM_STATE 2>/dev/null | grep -q MAXIMIZED_VERT; then
+      wmctrl -i -r "${wid}" -b add,maximized_vert,maximized_horz
+    fi
+    sleep 2
+  done
+) &
+
+if bwrap --ro-bind / / --dev /dev true 2>/dev/null; then
+  echo "Codex sandbox: bubblewrap works on this node"
+else
+  echo "Codex sandbox: bubblewrap does NOT work on this node, so sandboxed commands fail (see app README)"
+fi
+
+# Restart the app if it is closed; give up after three quick exits.
+echo "TIMING - Starting ChatGPT at: $(date)"
+fails=0
+while :; do
+  start=$(date +%s)
+  chatgpt --disable-gpu --password-store=gnome-libsecret >>"${LOG}" 2>&1
+  if [ $(( $(date +%s) - start )) -lt 20 ]; then fails=$((fails + 1)); else fails=0; fi
+  if [ "${fails}" -ge 3 ]; then
+    echo "ChatGPT exited 3 times in a row within 20 s -- giving up; see ${LOG}"
+    xterm -title "ChatGPT Desktop failed to start" -e bash -c "tail -n 60 '${LOG}'; exec bash" &
+    break
+  fi
+  sleep 2
+done
+sleep infinity

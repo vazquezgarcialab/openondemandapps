@@ -1,0 +1,74 @@
+Bootstrap: docker
+From: ubuntu:24.04
+
+# Apptainer image bundling TurboVNC + xfwm4 + Firefox + OpenAI's ChatGPT desktop
+# app (Linux preview) for the Open OnDemand `vnc` app. Build on a compute node:
+#   module load Apptainer/1.4.2-1.el9
+#   export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
+#   apptainer build chatgpt-desktop.sif chatgpt-desktop.def
+# The .deb URL always serves the latest build and OpenAI publishes no checksum;
+# the build log records the sha256. Rebuild the image to update the app.
+
+%labels
+    Maintainer Vazquez-Garcia Lab
+    App ChatGPT desktop for Open OnDemand (VNC)
+
+%post
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    # Desktop + X + VNC runtime deps (perl/xfonts/xkb required by TurboVNC's vncserver).
+    # gnome-keyring: the app can store its sign-in in a Secret Service keyring.
+    # xdg-utils + desktop-file-utils: open links in the browser and route the
+    # codex:// sign-in callback back to the app.
+    apt-get install -y --no-install-recommends \
+        ca-certificates wget curl gnupg unzip xz-utils \
+        perl xauth xkb-data x11-xkb-utils xfonts-base \
+        dbus-x11 x11-xserver-utils xterm \
+        xfce4-session xfwm4 xfconf \
+        gnome-keyring libsecret-1-0 libsecret-tools \
+        xdg-utils desktop-file-utils \
+        libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
+        libgl1 libegl1 libgl1-mesa-dri \
+        fonts-dejavu fonts-noto-color-emoji fontconfig \
+        x11-apps x11-utils imagemagick wmctrl \
+        python3 python3-pip git
+
+    # websockify -- the OnDemand `vnc` template proxies the VNC session through it
+    pip3 install --no-cache-dir --break-system-packages websockify
+
+    # TurboVNC -- provides the vncserver/Xvnc the OOD vnc template launches
+    TVNC_VER=3.1.2
+    wget -O /tmp/turbovnc.deb \
+        https://github.com/TurboVNC/turbovnc/releases/download/${TVNC_VER}/turbovnc_${TVNC_VER}_amd64.deb
+    apt-get install -y /tmp/turbovnc.deb
+    rm -f /tmp/turbovnc.deb
+
+    # Firefox (deb from Mozilla's repo; Ubuntu's own is a snap, unusable here) --
+    # the browser the sign-in flow and links open in.
+    install -d -m 0755 /etc/apt/keyrings
+    wget -qO /etc/apt/keyrings/packages.mozilla.org.asc https://packages.mozilla.org/apt/repo-signing-key.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" \
+        > /etc/apt/sources.list.d/mozilla.list
+    printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > /etc/apt/preferences.d/mozilla
+
+    # ChatGPT desktop (preview), OpenAI's official .deb
+    curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/chatgpt_amd64.deb \
+        https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb
+    sha256sum /tmp/chatgpt_amd64.deb
+    dpkg-deb -I /tmp/chatgpt_amd64.deb
+    apt-get update
+    apt-get install -y --no-install-recommends firefox bubblewrap
+    apt-get install -y /tmp/chatgpt_amd64.deb
+    rm -f /tmp/chatgpt_amd64.deb
+    update-desktop-database /usr/share/applications || true
+
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+%environment
+    export PATH=/opt/TurboVNC/bin:$PATH
+
+%test
+    command -v chatgpt
+    command -v firefox
+    dpkg -s chatgpt | grep '^Version'
