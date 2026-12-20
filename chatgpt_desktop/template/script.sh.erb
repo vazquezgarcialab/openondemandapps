@@ -22,6 +22,15 @@ chmod 700 "${XDG_RUNTIME_DIR}"
 #    change link handling for other apps (e.g. claude_desktop's sign-in).
 #  - XDG_CACHE_HOME: browser caches go to scratch, off the home quota.
 STATE="${HOME}/.config/chatgpt-desktop"
+# That folder reaches ~700 MB (plugins, browser profile), so on first use keep it
+# in the user's lab space with a link from home. An existing folder is never moved
+# or deleted here; see the README for moving one by hand.
+LAB_HOME="/data/vazquez/users/${USER}"
+LAB_STATE="${LAB_HOME}/.chatgpt-desktop"
+mkdir -p "${HOME}/.config"
+if [ ! -e "${STATE}" ] && [ ! -L "${STATE}" ] && [ -d "${LAB_HOME}" ] && [ -w "${LAB_HOME}" ]; then
+  mkdir -p -m 700 "${LAB_STATE}" && ln -s "${LAB_STATE}" "${STATE}"
+fi
 export XDG_CONFIG_HOME="${STATE}/config" CODEX_HOME="${STATE}/codex"
 mkdir -p "${XDG_CONFIG_HOME}" "${CODEX_HOME}" && chmod 700 "${STATE}" "${CODEX_HOME}"
 SCRATCH_DIR="/scratch/${USER:0:1}/${USER}"
