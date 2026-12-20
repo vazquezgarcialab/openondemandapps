@@ -17,10 +17,13 @@ on 2026-12-20 with the bundled `codex` 0.179.0-alpha.5.1, inside the container:
 | Default sandbox | `bwrap: Can't bind mount /oldroot/ on /newroot/` |
 | `use_legacy_landlock` (deprecated) | refuses: "requires bubblewrap" |
 
-The app leaves Codex's sandbox setting at its default, so expect commands to fail. Turning the sandbox off
-in the app would let Codex run commands with **your full access** to `/data`, `/scratch` and your home
-directory, with only its approval prompts in between. The launcher does not do that for you. For agent work
-on cluster files, `claude_desktop` is the tested option.
+So Codex retries each command **outside the sandbox**, with your full access to `/data`, `/scratch` and your
+home directory. In our test the app was set to **auto-review**: a second AI model decides on those retries, not
+you, and `hostname` was approved and run within 3 seconds.
+
+Before using Codex on real files, change the app's approval setting so it asks you each time, and read each
+command before approving it. Do not choose full access. The launcher does not change this setting. For agent
+work on cluster files, `claude_desktop` is the tested option.
 
 ## Signing in
 
@@ -44,7 +47,12 @@ CODEX_HOME=~/.config/chatgpt-desktop/codex apptainer exec -B /data \
 |---|---|
 | Settings, login, chat state (about 1.2 GB, owner only) | `/data/vazquez/users/<you>/.chatgpt-desktop/`, linked from `~/.config/chatgpt-desktop`; in home if you have no folder there |
 | Browser cache and Codex runtime (about 3 GB) | `/scratch/<first letter>/<user>/chatgpt-desktop-cache/` |
+| Work with no folder chosen | `~/Documents/Codex`, linked to `/scratch/<first letter>/<user>/chatgpt-scratch-workspaces/` |
 | Stored secrets | GNOME keyring in `~/.local/share/keyrings/`, shared with `claude_desktop`: no password, protected only by file permissions |
+
+Treat the default work folder as temporary, as in `claude_desktop`: for anything that matters, open a folder
+under `/data/vazquez/users/<you>/` instead. If `~/Documents/Codex` already holds files, the launcher leaves it
+in home; move them out and the next session makes the link.
 
 If `~/.config/chatgpt-desktop` is already a real folder, the launcher leaves it alone. To move it off your
 home quota, end the session first, then:
@@ -82,6 +90,7 @@ it to `/data/vazquez/ondemand/images/` before offering the app to the lab.
 
 ## Status (2026-12-20, app 26.1215.41732)
 
-- **Works:** the app starts on a compute node and reaches its sign-in screen, and web links open in Firefox.
-- **Not tested:** signing in, staying signed in between sessions, and Codex running commands with the
-  sandbox off.
+- **Works:** signing in, staying signed in between sessions, chat, and Codex running `hostname` (outside its
+  sandbox, see above).
+- **Not tested:** real Codex tasks, the approval setting that asks you each time, and clearing a leftover app
+  lock in a real session.
