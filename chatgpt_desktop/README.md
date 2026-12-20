@@ -42,7 +42,7 @@ CODEX_HOME=~/.config/chatgpt-desktop/codex apptainer exec -B /data \
 
 | What | Where |
 |---|---|
-| Settings, login, chat state (about 700 MB, owner only) | `/data/vazquez/users/<you>/.chatgpt-desktop/`, linked from `~/.config/chatgpt-desktop`; in home if you have no folder there |
+| Settings, login, chat state (about 1.2 GB, owner only) | `/data/vazquez/users/<you>/.chatgpt-desktop/`, linked from `~/.config/chatgpt-desktop`; in home if you have no folder there |
 | Browser cache and Codex runtime (about 3 GB) | `/scratch/<first letter>/<user>/chatgpt-desktop-cache/` |
 | Stored secrets | GNOME keyring in `~/.local/share/keyrings/`, shared with `claude_desktop`: no password, protected only by file permissions |
 
@@ -50,9 +50,16 @@ If `~/.config/chatgpt-desktop` is already a real folder, the launcher leaves it 
 home quota, end the session first, then:
 
 ```bash
-mv ~/.config/chatgpt-desktop /data/vazquez/users/$USER/.chatgpt-desktop &&
+[ ! -L ~/.config/chatgpt-desktop ] && chmod -R u+w ~/.config/chatgpt-desktop &&
+  mv -T ~/.config/chatgpt-desktop /data/vazquez/users/$USER/.chatgpt-desktop &&
   ln -s /data/vazquez/users/$USER/.chatgpt-desktop ~/.config/chatgpt-desktop
 ```
+
+This takes several minutes. The `chmod` is needed because the app makes some of its folders read-only, which
+stops `mv` from removing the originals. Errors about `setting attribute 'user.panfs...'` are harmless.
+
+Use one session at a time. When a session is deleted or times out, the app's lock file stays behind; the next
+session clears it, unless another ChatGPT session is active.
 
 A Codex CLI's `~/.codex` is not used or changed, so the two have separate logins and settings. The app
 always downloads its runtime to `~/.cache/codex-runtimes`, so the launcher makes that a link to scratch
