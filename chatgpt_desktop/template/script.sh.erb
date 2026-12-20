@@ -51,6 +51,28 @@ if [ ! -e "${RUNTIMES}" ] || [ -L "${RUNTIMES}" ]; then
 fi
 echo "State: ${STATE}; cache: ${XDG_CACHE_HOME}"
 
+# With no folder chosen, Codex works under ~/Documents/Codex. As claude_desktop
+# does with its scratch workspaces, link that to the user's scratch space. Unlike
+# there, a folder that already holds files is left alone: "Documents" suggests
+# they are meant to be kept. Empty folders (from a chat that saved nothing) are
+# recreated in scratch so that chat still finds its folder.
+WORK="${HOME}/Documents/Codex"
+SCRATCH_WORK="${SCRATCH_DIR}/chatgpt-scratch-workspaces"
+if [ -d "${SCRATCH_DIR}" ] && [ -w "${SCRATCH_DIR}" ] && [ ! -L "${WORK}" ]; then
+  if [ -d "${WORK}" ] && [ -z "$(find "${WORK}" ! -type d -print -quit)" ]; then
+    mkdir -p -m 700 "${SCRATCH_WORK}" && cp -a "${WORK}/." "${SCRATCH_WORK}/" \
+      && chmod 700 "${SCRATCH_WORK}" && find "${WORK}" -depth -type d -empty -delete
+  fi
+  if [ ! -e "${WORK}" ]; then
+    mkdir -p "${HOME}/Documents" && mkdir -p -m 700 "${SCRATCH_WORK}" && ln -s "${SCRATCH_WORK}" "${WORK}"
+  fi
+fi
+if [ -L "${WORK}" ]; then
+  echo "Default work folder: ${WORK} -> $(readlink "${WORK}")"
+else
+  echo "Default work folder: ${WORK} (in home; not linked to scratch)"
+fi
+
 # The app registers itself for http/https as well as codex://. Web links,
 # including the sign-in page, must open in Firefox.
 export BROWSER=firefox
