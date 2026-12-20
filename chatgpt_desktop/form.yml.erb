@@ -1,0 +1,61 @@
+<%
+  # TRIAL: a personal image, not the shared lab one. Rebuild it from
+  # container/chatgpt-desktop.def to pick up a new ChatGPT release.
+  img = "/data/vazquez/users/iv064/ondemand/images/chatgpt-desktop/chatgpt-desktop.sif"
+%>
+---
+# NOTE: must match the cluster id in ERIS Nucleus's /etc/ood/config/clusters.d/*.yml
+cluster: "nucleus"
+
+attributes:
+  queue:
+    widget: "select"
+    label: "Partition"
+    help: "ERIS Nucleus SLURM partition. Wall-time limits differ per partition. CPU only: the model runs in OpenAI's cloud; the node hosts the app and any commands it runs."
+    options:
+      - [ "interactive (12 hours, default)", "interactive", data-max-num-hours: 12 ]
+      - [ "normal (1 day)",                  "normal",      data-max-num-hours: 24 ]
+      - [ "short (3 hours)",                 "short",       data-max-num-hours: 3 ]
+      - [ "bigmem (2 days, ~1TB RAM)",       "bigmem",      data-max-num-hours: 48 ]
+      - [ "long (7 days)",                   "long",        data-max-num-hours: 168 ]
+
+  num_cores:
+    widget: "number_field"
+    label: "Number of cores"
+    value: 4
+    max: 96
+    min: 2
+    step: 1
+    help: "4 is plenty for chat; give more if Codex will run heavy analyses here."
+
+  memory:
+    widget: "number_field"
+    label: "Memory (GB)"
+    value: 16
+    max: 1000
+    min: 8
+    step: 1
+    help: "The app, its browser and anything it runs share this allocation."
+
+  num_hours:
+    widget: "number_field"
+    label: "Number of hours"
+    value: 8
+    max: 168
+    min: 1
+    step: 1
+    help: "Wall time in hours (must fit the chosen partition's limit)."
+
+  chatgpt_image:
+    label: "ChatGPT Desktop Apptainer image"
+    widget: "text_field"
+    value: "<%= img %>"
+    help: "Path to an Apptainer .sif built from this app's container/chatgpt-desktop.def."
+
+form:
+  - queue
+  - num_cores
+  - memory
+  - num_hours
+  - chatgpt_image
+  - bc_email_on_started
