@@ -39,7 +39,7 @@ from your own computer:
 ```bash
 module load Apptainer/1.4.2-1.el9
 CODEX_HOME=~/.config/chatgpt-desktop/codex apptainer exec -B /data \
-  /data/vazquez/users/iv064/ondemand/images/chatgpt-desktop/chatgpt-desktop.sif \
+  /data/vazquez/ondemand/images/chatgpt-desktop/chatgpt-desktop.sif \
   /usr/lib/chatgpt/resources/codex login --device-auth
 ```
 
@@ -87,8 +87,7 @@ srun -p short -c 4 --mem 16G -t 60 \
   apptainer build chatgpt-desktop.sif chatgpt_desktop/container/chatgpt-desktop.def
 ```
 
-For the trial, the form points at a personal image under `/data/vazquez/users/iv064/ondemand/images/`. Move
-it to `/data/vazquez/ondemand/images/` before offering the app to the lab.
+The form uses the shared image at `/data/vazquez/ondemand/images/chatgpt-desktop/` (group-readable).
 
 ## Status (2026-12-20, app 26.1215.41732)
 
