@@ -22,6 +22,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `marimo` | marimo reactive Python notebook server (git-friendly `.py` notebooks). GPU-capable. |
 | `mlflow` | MLflow Tracking server to browse ML experiments, runs, metrics, and artifacts. |
 | `claude_desktop` | Anthropic's Claude desktop app (chat, Claude Code; Cowork where offered) in a VNC session, with `/data` access. Replaces the retired `claude_science` app. |
+| `chatgpt_desktop` | OpenAI's ChatGPT desktop app in a VNC session, with `/data` access. **Trial:** use it for chat only (read the app README). |
 
 `igv`, `qupath`, `blender`, `napari`, and `fiji` are **desktop GUI** apps: they use OOD's `vnc` Batch
 Connect template (TurboVNC + noVNC) and run an Apptainer image that bundles TurboVNC + XFCE + the
@@ -55,6 +56,7 @@ git clone https://github.com/vazquezgarcialab/openondemandapps.git ~/ondemand/de
 | `marimo` | A conda env with `marimo`; the form defaults to a shared `marimo_env` |
 | `mlflow` | A conda env with `mlflow`; the form defaults to a shared `mlflow_env` |
 | `claude_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/claude-desktop/`. Needs a Claude account (organization SSO works). Tasks run directly on the node with your access; read the app README. |
+| `chatgpt_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/chatgpt-desktop/`. Needs a ChatGPT account. Trial: chat only, since Codex commands can't be sandboxed on Nucleus; read the app README. |
 | `rstudio`, `igv`, `qupath`, `blender`, `napari`, `fiji` | Nothing for lab members — the forms point at **shared images** under `/data/vazquez/ondemand/images/` (group-readable). ✅ |
 
 The container images are built once and shared at `/data/vazquez/ondemand/images/{rstudio,igv,qupath,blender,napari,fiji}/`,
