@@ -1,0 +1,9 @@
+---
+name: ChatGPT Desktop (trial)
+category: Interactive Apps
+subcategory: Servers
+role: batch_connect
+description: |
+  Launch OpenAI's ChatGPT desktop app (Linux preview, includes Codex) inside a VNC
+  session on an ERIS Nucleus compute node. Codex's command sandbox does not work on
+  these nodes -- read the README before letting it run commands.

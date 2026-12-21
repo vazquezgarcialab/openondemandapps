@@ -1,0 +1,43 @@
+---
+batch_connect:
+  # OOD's VNC template: starts TurboVNC + websockify/noVNC, then runs the
+  # generated session script (the "%s" below) inside our container.
+  template: vnc
+  script_wrapper: |
+    set -x
+    # Apptainer is a module on ERIS Nucleus (not on the base PATH)
+    module load Apptainer/1.4.2-1.el9 2>/dev/null || module load singularity/latest 2>/dev/null || true
+    CONTAINER_CMD="$(command -v apptainer || command -v singularity)"
+
+    # Bind data/home/scratch filesystems so the app can reach your files.
+    # $HOME (/PHShome/<user>) is a symlink into /PHShome_actual -- bind both.
+    # /scratch holds the app's cache (see script.sh.erb).
+    export APPTAINER_BINDPATH="/data,/PHShome,/PHShome_actual,/scratch"
+    export SINGULARITY_BINDPATH="${APPTAINER_BINDPATH}"
+
+    # Needs squeue, so it runs here on the host rather than in before.sh
+    bash clear-stale-lock.sh || true
+
+    cat << "EOF" > container.sh
+    # TurboVNC binaries live under /opt/TurboVNC/bin inside the image
+    export PATH="$PATH:/opt/TurboVNC/bin"
+    # websockify is pip-installed at /usr/local/bin here (OOD's default is /opt/websockify/run)
+    export WEBSOCKIFY_CMD=/usr/local/bin/websockify
+    %s
+    EOF
+    chmod u+x container.sh
+
+    "${CONTAINER_CMD}" exec "<%= chatgpt_image %>" /bin/bash "$(readlink -f container.sh)"
+
+script:
+  native:
+    - "--partition"
+    - "<%= queue %>"
+    - "--nodes"
+    - "1"
+    - "--ntasks"
+    - "<%= num_cores.to_i %>"
+    - "--mem"
+    - "<%= memory.to_i %>G"
+    - "--time"
+    - "<%= num_hours.to_i %>:00:00"
