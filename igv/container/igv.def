@@ -30,16 +30,16 @@ From: ubuntu:22.04
     pip3 install --no-cache-dir websockify
 
     # TurboVNC — provides the `vncserver`/`Xvnc` that the OOD vnc template launches
-    TVNC_VER=3.1.2
+    TVNC_VER=3.3.3
     wget -O /tmp/turbovnc.deb \
         https://github.com/TurboVNC/turbovnc/releases/download/${TVNC_VER}/turbovnc_${TVNC_VER}_amd64.deb
     apt-get install -y /tmp/turbovnc.deb
     rm -f /tmp/turbovnc.deb
 
     # IGV (the *WithJava* bundle ships its own JRE, so no system Java needed)
-    IGV_VER=2.17.4
+    IGV_VER=2.19.9
     wget -O /tmp/igv.zip \
-        https://data.broadinstitute.org/igv/projects/downloads/2.17/IGV_Linux_${IGV_VER}_WithJava.zip
+        https://data.broadinstitute.org/igv/projects/downloads/2.19/IGV_Linux_${IGV_VER}_WithJava.zip
     unzip -q /tmp/igv.zip -d /opt
     rm -f /tmp/igv.zip
     ln -s /opt/IGV_Linux_${IGV_VER}/igv.sh /usr/local/bin/igv

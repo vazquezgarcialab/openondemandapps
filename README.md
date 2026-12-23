@@ -162,7 +162,7 @@ image. RStudio additionally re-exports `CUDA_VISIBLE_DEVICES` into the `rsession
 **QuPath needs one thing more.** Its deep-learning extensions go through the Deep Java Library, which
 selects a CUDA engine only if it detects a CUDA *runtime* — the driver alone is not enough. So the
 `qupath` launcher also binds `/apps` and puts the cluster's newest CUDA 12.x on `LD_LIBRARY_PATH`
-(QuPath 0.7.0 → DJL 0.36.0 → PyTorch 2.7.1 → CUDA 12.8; `CUDA/12.9.0` is compatible, CUDA 13 is not).
+(QuPath 0.7.1 → DJL 0.41.0 → PyTorch 2.7.1 → CUDA 12.8; `CUDA/12.9.0` is compatible, CUDA 13 is not).
 See [`qupath/README.md`](qupath/README.md).
 
 **Fiji's deep-learning plugins stay on the CPU.** Fiji gets the `gpu-l40s` option for its 3D Viewer, not
@@ -212,13 +212,14 @@ Each app calls an external backend:
   field at a `sqlite:///…` URI for the model registry.
 - **rstudio / igv / qupath / blender / napari / fiji:** Apptainer images, **shared for the lab** under
   `/data/vazquez/ondemand/images/{app}/` (group-readable; built once, no per-user copy):
-  - `rstudio/rstudio-4.4.1.sif` — pulled from `docker://rocker/rstudio:4.4.1`. R libraries stay
+  - `rstudio/rstudio-4.6.1.sif` (default) and `rstudio/rstudio-4.4.1.sif` — pulled from
+    `docker://rocker/rstudio:<ver>`. R libraries stay
     per-user at `~/R/rstudio-apptainer/<ver>` (writable, created on first launch).
   - `igv/igv.sif` — built from [`igv/container/igv.def`](igv/container/igv.def) (TurboVNC + XFCE + IGV).
   - `qupath/qupath.sif` — built from [`qupath/container/qupath.def`](qupath/container/qupath.def)
-    (TurboVNC + XFCE + QuPath v0.7.0).
+    (TurboVNC + XFCE + QuPath v0.7.1).
   - `blender/blender.sif` — built from [`blender/container/blender.def`](blender/container/blender.def)
-    (TurboVNC + XFCE + Blender 4.2 LTS + VirtualGL; software GL on CPU, `vglrun -d egl` on `gpu-l40s`).
+    (TurboVNC + XFCE + Blender 5.2 LTS + VirtualGL; software GL on CPU, `vglrun -d egl` on `gpu-l40s`).
   - `napari/napari.sif` — built from [`napari/container/napari.def`](napari/container/napari.def)
     (TurboVNC + xfwm4 + napari + cellpose on CUDA PyTorch + VirtualGL; software GL on CPU,
     `vglrun -d egl` on `gpu-l40s`).
@@ -242,12 +243,20 @@ module load Apptainer/1.4.2-1.el9
 export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
 export APPTAINER_TMPDIR=/tmp/aptbuild-$USER   # node-local
 IMG=/data/vazquez/ondemand/images       # the shared lab location the forms point at
-apptainer build "$IMG/igv/igv.sif"        igv/container/igv.def
-apptainer build "$IMG/qupath/qupath.sif"  qupath/container/qupath.def
-apptainer pull  "$IMG/rstudio/rstudio-4.4.1.sif" docker://rocker/rstudio:4.4.1
+apptainer build "$IMG/igv/igv-<ver>.sif"        igv/container/igv.def
+apptainer build "$IMG/qupath/qupath-<ver>.sif"  qupath/container/qupath.def
+apptainer pull  "$IMG/rstudio/rstudio-4.6.1.sif" docker://rocker/rstudio:4.6.1
 ```
 
-To refresh a shared image, rebuild it to the same path (group-readable). Building your own instead?
+To refresh a shared image, never build over the live file. Build beside it under a versioned name, test
+that file (point the form's **image** field at it), then swap by renaming:
+
+```bash
+mv "$IMG/igv/igv.sif"       "$IMG/igv/igv-<old ver>.sif"   # sessions already running keep working
+mv "$IMG/igv/igv-<ver>.sif" "$IMG/igv/igv.sif"
+```
+
+Rolling back is the same rename in reverse. Keep the image group-readable. Building your own instead?
 Write to `~/ondemand/images/<app>/` and point the app's **image** field there.
 
 ## Verify a launch

@@ -41,6 +41,12 @@ with mlflow.start_run():
   this for you. The **model registry** and newest features need a **database** backend: put a
   `sqlite:///…/mlflow.db` URI in the *Tracking directory* field (the launcher passes any `scheme://…`
   value through to `--backend-store-uri` unchanged).
-- Access is gated by the OnDemand login + reverse proxy (no separate MLflow auth).
+- **Database stores need a migration after an MLflow upgrade.** Back up the database, stop anything using
+  it, then run `mlflow db upgrade sqlite:////path/to/mlflow.db` with the new version. File-based
+  directories need nothing.
+- MLflow itself has no login here. The OnDemand login covers the portal route, but the server listens on
+  the compute node's network port, so anyone who can reach that node and port can use it. Keep `mlflow`
+  up to date: versions before 3.17.0 allow remote code execution on a server like this
+  (GHSA-26p8-2jq9-3vq9).
 - `cluster: "nucleus"` in `form.yml` must match the cluster id in
   `/etc/ood/config/clusters.d/*.yml` on the portal host.

@@ -21,8 +21,10 @@ TurboVNC + websockify + IGV-with-Java):
 ```bash
 module load Apptainer/1.4.2-1.el9
 export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
-apptainer build ~/ondemand/images/igv/igv.sif igv/container/igv.def
+apptainer build ~/ondemand/images/igv/igv-<ver>.sif igv/container/igv.def
 ```
+
+Test the new file, then swap it in by renaming (see "Building the container images" in the top-level README).
 
 (On ERIS there is no fakeroot mapping, so Apptainer builds unprivileged via proot — no extra flags
 needed. `~/ondemand/images` can be a symlink to `/data/vazquez/...` to keep images off the home quota.)
