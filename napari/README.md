@@ -66,12 +66,14 @@ apptainer exec -B /data /data/vazquez/ondemand/images/napari/napari.sif \
   to-spatialdata xenium /data/.../output-XETG... /data/.../sample.zarr
 ```
 
-The first argument is `xenium`, `atera`, `visium` or `visium_hd`. Write the `.zarr` next to the data
+The first argument is `xenium`, `atera`, `visium` or `visium_hd`. The converter also gives cell
+outlines numeric IDs, keeping the 10x text IDs in a column: napari-spatialdata 0.7.5 can't display
+outlines with text IDs ([scverse/napari-spatialdata#404](https://github.com/scverse/napari-spatialdata/issues/404)). Write the `.zarr` next to the data
 under `/data` or `/scratch`, not in your home folder (`/scratch` files are deleted after 20 days).
 
 **2. Open it in napari:** in the session's terminal run `napari --plugin napari-spatialdata
-/data/.../sample.zarr`, or open the folder from napari's File menu. Pick the elements to show in the
-spatialdata panel.
+/data/.../sample.zarr`, or open the folder from napari's File menu. In the SpatialData panel (bottom left),
+click the coordinate system (`global`), then double-click the elements to show.
 
 Large datasets display more smoothly on the `gpu-l40s` partition.
 
