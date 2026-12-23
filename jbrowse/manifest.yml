@@ -1,0 +1,9 @@
+---
+name: JBrowse 2
+category: Interactive Apps
+subcategory: Data Viewers
+role: batch_connect
+description: |
+  Launch the JBrowse 2 desktop genome browser inside a VNC session on an ERIS
+  Nucleus compute node, for alignments, variants and signal tracks, plus synteny,
+  dotplot, circular and breakpoint split views for structural variants.

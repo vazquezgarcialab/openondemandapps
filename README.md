@@ -13,6 +13,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `vscode` | VS Code `serve-web` (browser IDE, opened via the OOD "Connect" button). GPU-capable. |
 | `vscode_tunnel` | VS Code tunnel (connect from a local VS Code / vscode.dev). GPU-capable. |
 | `igv` | IGV desktop GUI in an XFCE/VNC session (large genomic data). |
+| `jbrowse` | JBrowse 2 desktop genome browser in a VNC session; synteny, dotplot, circular and breakpoint split views alongside standard tracks. |
 | `qupath` | QuPath desktop GUI in an XFCE/VNC session (large bioimage / whole-slide data). GPU-capable (StarDist/InstanSeg/WSInfer via DJL). |
 | `blender` | Blender 3D suite desktop GUI in an XFCE/VNC session (software GL on CPU nodes, VirtualGL + Cycles GPU on `gpu-l40s`). |
 | `napari` | napari n-dimensional image viewer in an XFCE/VNC session; bundles cellpose (deep-learning segmentation, GPU-capable) and napari-spatialdata for 10x Xenium, Atera and Visium data. |
@@ -24,7 +25,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `claude_desktop` | Anthropic's Claude desktop app (chat, Claude Code; Cowork where offered) in a VNC session, with `/data` access. Replaces the retired `claude_science` app. |
 | `chatgpt_desktop` | OpenAI's ChatGPT desktop app in a VNC session, with `/data` access. **Trial:** use it for chat only (read the app README). |
 
-`igv`, `qupath`, `blender`, `napari`, and `fiji` are **desktop GUI** apps: they use OOD's `vnc` Batch
+`igv`, `jbrowse`, `qupath`, `blender`, `napari`, and `fiji` are **desktop GUI** apps: they use OOD's `vnc` Batch
 Connect template (TurboVNC + noVNC) and run an Apptainer image that bundles TurboVNC + XFCE + the
 application, rather than the web-server template the other apps use.
 
@@ -57,9 +58,9 @@ git clone https://github.com/vazquezgarcialab/openondemandapps.git ~/ondemand/de
 | `mlflow` | A conda env with `mlflow`; the form defaults to a shared `mlflow_env` |
 | `claude_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/claude-desktop/`. Needs a Claude account (organization SSO works). Tasks run directly on the node with your access; read the app README. |
 | `chatgpt_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/chatgpt-desktop/`. Needs a ChatGPT account. Trial: chat only, since Codex commands can't be sandboxed on Nucleus; read the app README. |
-| `rstudio`, `igv`, `qupath`, `blender`, `napari`, `fiji` | Nothing for lab members — the forms point at **shared images** under `/data/vazquez/ondemand/images/` (group-readable). ✅ |
+| `rstudio`, `igv`, `jbrowse`, `qupath`, `blender`, `napari`, `fiji` | Nothing for lab members — the forms point at **shared images** under `/data/vazquez/ondemand/images/` (group-readable). ✅ |
 
-The container images are built once and shared at `/data/vazquez/ondemand/images/{rstudio,igv,qupath,blender,napari,fiji}/`,
+The container images are built once and shared at `/data/vazquez/ondemand/images/{rstudio,igv,jbrowse,qupath,blender,napari,fiji}/`,
 so lab members need no image setup. Building your own instead? Point the app's **image** field at your
 own `.sif` (see [Building the container images](#building-the-container-images)).
 
@@ -98,7 +99,7 @@ job, at most 2 GPUs, 8 h wall time**, and at most **two running jobs** per user.
 | `fiji` | hardware OpenGL in the 3D Viewer (**not** its deep-learning update sites — see below) |
 | `blender` | Cycles GPU rendering (CUDA/OptiX) + hardware OpenGL |
 | `qupath` | StarDist / InstanSeg / WSInfer via the Deep Java Library |
-| **not offered:** `tensorboard`, `mlflow`, `cellxgene`, `igv` | pure viewers / tracking UIs — nothing in them uses a GPU |
+| **not offered:** `tensorboard`, `mlflow`, `cellxgene`, `igv`, `jbrowse` | pure viewers / tracking UIs — nothing in them uses a GPU |
 
 To enable it for one of the excluded apps, copy the `gpu-l40s` option row plus the `num_gpus` attribute
 from e.g. `jupyter/form.yml.erb`, and the GPU table block from its `submit.yml.erb`.
@@ -210,12 +211,14 @@ Each app calls an external backend:
   The launcher sets `MLFLOW_ALLOW_FILE_STORE=true` (MLflow 3.x file-store opt-in) and
   `--allowed-hosts "*"` (so the proxy's Host header passes the DNS-rebinding check); point the tracking
   field at a `sqlite:///…` URI for the model registry.
-- **rstudio / igv / qupath / blender / napari / fiji:** Apptainer images, **shared for the lab** under
+- **rstudio / igv / jbrowse / qupath / blender / napari / fiji:** Apptainer images, **shared for the lab** under
   `/data/vazquez/ondemand/images/{app}/` (group-readable; built once, no per-user copy):
   - `rstudio/rstudio-4.6.1.sif` (default) and `rstudio/rstudio-4.4.1.sif` — pulled from
     `docker://rocker/rstudio:<ver>`. R libraries stay
     per-user at `~/R/rstudio-apptainer/<ver>` (writable, created on first launch).
   - `igv/igv.sif` — built from [`igv/container/igv.def`](igv/container/igv.def) (TurboVNC + XFCE + IGV).
+  - `jbrowse/jbrowse.sif` — built from [`jbrowse/container/jbrowse.def`](jbrowse/container/jbrowse.def)
+    (TurboVNC + xfwm4 + JBrowse Desktop 4.3.0, unpacked from its AppImage).
   - `qupath/qupath.sif` — built from [`qupath/container/qupath.def`](qupath/container/qupath.def)
     (TurboVNC + XFCE + QuPath v0.7.1).
   - `blender/blender.sif` — built from [`blender/container/blender.def`](blender/container/blender.def)
@@ -244,6 +247,7 @@ export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
 export APPTAINER_TMPDIR=/tmp/aptbuild-$USER   # node-local
 IMG=/data/vazquez/ondemand/images       # the shared lab location the forms point at
 apptainer build "$IMG/igv/igv-<ver>.sif"        igv/container/igv.def
+apptainer build "$IMG/jbrowse/jbrowse-<ver>.sif" jbrowse/container/jbrowse.def
 apptainer build "$IMG/qupath/qupath-<ver>.sif"  qupath/container/qupath.def
 apptainer pull  "$IMG/rstudio/rstudio-4.6.1.sif" docker://rocker/rstudio:4.6.1
 ```
