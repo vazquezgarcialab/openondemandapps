@@ -30,7 +30,7 @@ batch_connect:
     # Bind data/home filesystems. napari is a viewer (no SLURM submission from
     # inside), so no munge/slurm binds needed.
     # $HOME (/PHShome/<user>) is a symlink into /PHShome_actual — bind both so it resolves in the container
-    export APPTAINER_BINDPATH="/data,/PHShome,/PHShome_actual"
+    export APPTAINER_BINDPATH="/data,/PHShome,/PHShome_actual,/scratch"
     export SINGULARITY_BINDPATH="${APPTAINER_BINDPATH}"
 
     cat << "EOF" > container.sh

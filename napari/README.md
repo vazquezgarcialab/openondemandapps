@@ -67,7 +67,7 @@ apptainer exec -B /data /data/vazquez/ondemand/images/napari/napari.sif \
 ```
 
 The first argument is `xenium`, `atera`, `visium` or `visium_hd`. Write the `.zarr` next to the data
-under `/data`, not in your home folder.
+under `/data` or `/scratch`, not in your home folder (`/scratch` files are deleted after 20 days).
 
 **2. Open it in napari:** in the session's terminal run `napari --plugin napari-spatialdata
 /data/.../sample.zarr`, or open the folder from napari's File menu. Pick the elements to show in the
@@ -92,7 +92,7 @@ Seurat's [`ReadAtera`](https://satijalab.org/seurat/reference/readatera).
 - The OnDemand **`vnc` template** enabled on the portal (needs `websockify`/noVNC).
 - Apptainer available as a module (`Apptainer/1.4.2-1.el9`, falls back to `singularity/latest`).
 
-The container binds `/data`, `/PHShome`, and `/PHShome_actual`.
+The container binds `/data`, `/scratch`, `/PHShome`, and `/PHShome_actual`.
 
 ## Install
 
