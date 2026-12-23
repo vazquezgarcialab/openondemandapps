@@ -5,7 +5,8 @@ From: ubuntu:22.04
 # Open OnDemand `vnc` app on ERIS/nucleus. napari is a Qt app rendering via
 # OpenGL -> software Mesa (llvmpipe) on CPU nodes, VirtualGL (`vglrun -d egl`) on
 # the gpu-l40s nodes. Bundles cellpose (CUDA PyTorch) for deep-learning
-# segmentation. Build:
+# segmentation, and napari-spatialdata + spatialdata-io for 10x Xenium, Atera
+# and Visium data (`to-spatialdata` converts an output folder to .zarr). Build:
 #   module load Apptainer/1.4.2-1.el9
 #   export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
 #   apptainer build napari.sif napari.def
@@ -40,7 +41,7 @@ From: ubuntu:22.04
     pip3 install --no-cache-dir websockify
 
     # TurboVNC — provides the vncserver/Xvnc the OOD vnc template launches
-    TVNC_VER=3.1.2
+    TVNC_VER=3.3.3
     wget -O /tmp/turbovnc.deb \
         https://github.com/TurboVNC/turbovnc/releases/download/${TVNC_VER}/turbovnc_${TVNC_VER}_amd64.deb
     apt-get install -y /tmp/turbovnc.deb
@@ -50,37 +51,109 @@ From: ubuntu:22.04
     # launcher runs the app under `vglrun -d egl` (EGL back end: the nodes are
     # headless, so there is no X server on the GPU for the default GLX back end).
     # Harmless on CPU nodes, where the launcher falls back to Mesa software GL.
-    VGL_VER=3.1.2
+    VGL_VER=3.1.5
     wget -O /tmp/virtualgl.deb \
         https://github.com/VirtualGL/virtualgl/releases/download/${VGL_VER}/virtualgl_${VGL_VER}_amd64.deb
     apt-get install -y /tmp/virtualgl.deb
     rm -f /tmp/virtualgl.deb
 
-    pip3 install --no-cache-dir --upgrade pip
+    # napari lives in its own Python 3.12 environment: napari-spatialdata needs
+    # Python >= 3.11 and Ubuntu 22.04 ships 3.10. uv fetches a standalone CPython
+    # into /opt (not /root, which isn't readable at run time). The system Python
+    # keeps only websockify, which the OnDemand vnc template runs.
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin INSTALLER_NO_MODIFY_PATH=1 sh
+    export UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_NO_CACHE=1
+    # The CUDA wheels are several hundred MB each; the defaults (30 s timeout,
+    # many parallel downloads) time out on the cluster network.
+    export UV_HTTP_TIMEOUT=600 UV_HTTP_RETRIES=10 UV_CONCURRENT_DOWNLOADS=2
+    uv venv --python 3.12 /opt/napari-env
+    export VIRTUAL_ENV=/opt/napari-env
 
-    # PyTorch, CUDA 12.8 build — cellpose runs its segmentation network on the
-    # GPU when the session is launched on the `gpu-l40s` partition, and falls back
-    # to the CPU automatically otherwise. cu128 wheels need driver >= 525; the
-    # L40S nodes run 595.x, and sm_89 (Ada) has been supported since CUDA 11.8.
-    # These wheels bundle the CUDA runtime, so the image needs no CUDA toolkit.
-    pip3 install --no-cache-dir torch torchvision \
-        --index-url https://download.pytorch.org/whl/cu128
+    # napari (Qt backend + built-in plugins), cellpose (segmentation), the scverse
+    # spatial-omics stack for 10x in situ / spatial data, and PyTorch, resolved
+    # together so nothing swaps the CUDA build out afterwards. cellpose runs its
+    # network on the GPU on the `gpu-l40s` partition and falls back to the CPU
+    # otherwise. The CUDA 13.0 wheels need driver >= 580 (the L40S nodes run 595.x)
+    # and bundle the CUDA runtime, so the image needs no CUDA toolkit.
+    uv pip install --torch-backend cu130 \
+        torch torchvision "napari[all]" cellpose napari-spatialdata spatialdata spatialdata-io
 
-    # napari (full: Qt backend + built-in plugins) and cellpose (segmentation).
-    pip3 install --no-cache-dir "napari[all]" cellpose
+    # Record the resolved versions in the image (pins for the next rebuild).
+    uv pip freeze > /opt/napari-env/requirements.lock.txt
+
+    # Commands on the default PATH too: the launcher calls `napari`, and
+    # /usr/local/bin is on PATH whatever the session's environment does.
+    ln -s /opt/napari-env/bin/napari /usr/local/bin/napari
+    install -m 755 /dev/stdin /usr/local/bin/to-spatialdata <<'EOF'
+#!/opt/napari-env/bin/python
+"""Convert a 10x output folder to a SpatialData .zarr that napari-spatialdata opens.
+
+usage: to-spatialdata {xenium,atera,visium,visium_hd} <10x output folder> <out.zarr>
+
+Run it once per dataset, in a Slurm job for full runs: a whole Xenium or Atera
+run can need 64 GB of memory or more. Then open the .zarr in the napari app:
+  napari --plugin napari-spatialdata out.zarr
+"""
+import sys
+
+import spatialdata_io as sdio
+
+READERS = {"xenium": "xenium", "atera": "atera", "visium": "visium", "visium_hd": "visium_hd"}
+
+
+def main(argv):
+    if len(argv) != 4 or argv[1] not in READERS:
+        sys.exit(__doc__)
+    kind, src, out = argv[1:]
+    reader = getattr(sdio, READERS[kind], None)
+    if kind == "atera" and reader is None:
+        # No Atera reader in this spatialdata-io release yet. 10x's preview
+        # Atera data is laid out like Xenium Onboard Analysis v4, so the
+        # Xenium reader opens it; the final Atera format may not.
+        print("to-spatialdata: this spatialdata-io has no Atera reader; "
+              "trying the Xenium reader (works for 10x's preview Atera layout)",
+              file=sys.stderr)
+        reader = sdio.xenium
+    try:
+        sdata = reader(src)
+    except Exception as err:
+        hint = ("\nIf this is official-format Atera output, the Xenium reader "
+                "can't open it: see the napari app README.") if kind == "atera" else ""
+        sys.exit(f"to-spatialdata: could not read {src} as {kind}: {err}{hint}")
+    print(sdata)
+    sdata.write(out)
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
+EOF
+    ln -s /usr/local/bin/to-spatialdata /opt/napari-env/bin/to-spatialdata
 
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 %environment
-    export PATH=/opt/TurboVNC/bin:$PATH
+    export PATH=/opt/napari-env/bin:/opt/TurboVNC/bin:$PATH
     # napari is Qt/X11 under Xvnc; pin the platform so it doesn't probe Wayland.
     export QT_QPA_PLATFORM=xcb
+    # numba (used by napari and the spatialdata stack) caches compiled code next
+    # to the package by default, which fails in a read-only image
+    # ("cannot cache function ... no locator available"). Cache per user instead.
+    export NUMBA_CACHE_DIR="${NUMBA_CACHE_DIR:-/tmp/numba-cache-${USER:-user}}"
     # NOTE: software-GL env vars are set by the launcher only on the CPU path, so
     # they don't defeat VirtualGL on GPU nodes.
 
 %test
+    set -e
+    # The build runs this with a read-only HOME (/root); napari writes theme and
+    # settings files under ~/.cache at import. Real sessions have a writable HOME.
+    export HOME="$(mktemp -d)"; unset XDG_CACHE_HOME XDG_CONFIG_HOME
     /opt/TurboVNC/bin/vncserver --help 2>&1 | head -1 || true
-    python3 -c "import napari; print('napari', napari.__version__)"
-    python3 -c "import cellpose; print('cellpose', cellpose.version)" || true
+    P=/opt/napari-env/bin/python
+    $P -c "import napari; print('napari', napari.__version__)"
+    $P -c "import cellpose; print('cellpose', cellpose.version)" || true
     # No GPU during the build, so this only checks the CUDA build imports cleanly.
-    python3 -c "import torch; print('torch', torch.__version__, 'cuda build', torch.version.cuda)"
+    $P -c "import torch; print('torch', torch.__version__, 'cuda build', torch.version.cuda); assert torch.version.cuda"
+    $P -c "import napari_spatialdata, spatialdata, spatialdata_io as s; print('spatialdata', spatialdata.__version__, 'spatialdata-io', s.__version__, 'atera reader', hasattr(s, 'atera'))"
+    command -v napari to-spatialdata
+    to-spatialdata 2>&1 | head -1
