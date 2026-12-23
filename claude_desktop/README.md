@@ -99,8 +99,11 @@ shared copy; running sessions keep the old version until restarted.
 module load Apptainer/1.4.2-1.el9
 export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
 srun -p short -c 4 --mem 16G -t 60 \
-  apptainer build claude-desktop.sif claude_desktop/container/claude-desktop.def
-cp claude-desktop.sif /data/vazquez/ondemand/images/claude-desktop/claude-desktop.sif
+  apptainer build claude-desktop-new.sif claude_desktop/container/claude-desktop.def
+IMG=/data/vazquez/ondemand/images/claude-desktop
+cp claude-desktop-new.sif "$IMG/"
+mv "$IMG/claude-desktop.sif" "$IMG/claude-desktop-<old ver>.sif"   # don't overwrite: sessions may be using it
+mv "$IMG/claude-desktop-new.sif" "$IMG/claude-desktop.sif"
 ```
 
 ## Measured on Nucleus (2026-12-10, app 18.57950.2)

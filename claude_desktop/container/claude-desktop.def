@@ -39,7 +39,7 @@ From: ubuntu:24.04
     pip3 install --no-cache-dir --break-system-packages websockify
 
     # TurboVNC -- provides the vncserver/Xvnc the OOD vnc template launches
-    TVNC_VER=3.1.2
+    TVNC_VER=3.3.3
     wget -O /tmp/turbovnc.deb \
         https://github.com/TurboVNC/turbovnc/releases/download/${TVNC_VER}/turbovnc_${TVNC_VER}_amd64.deb
     apt-get install -y /tmp/turbovnc.deb

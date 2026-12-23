@@ -72,12 +72,14 @@ attributes:
     label: RStudio image version
     help: "Apptainer/Singularity RStudio image. Add more versions here once their .sif is staged."
     options:
+      - [ "4.6.1", "<%= img_dir %>/rstudio-4.6.1.sif", data-set-r-packages: "<%= rlib_dir %>/4.6" ]
       - [ "4.4.1", "<%= img_dir %>/rstudio-4.4.1.sif", data-set-r-packages: "<%= rlib_dir %>/4.4" ]
   r_packages:
     widget: "select"
     label: R packages library
     help: "Per-version R library (auto-selected from the image version; created on first launch)."
     options:
+      - [ "4.6", "<%= rlib_dir %>/4.6" ]
       - [ "4.4", "<%= rlib_dir %>/4.4" ]
 
 form:
