@@ -15,7 +15,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `igv` | IGV desktop GUI in an XFCE/VNC session (large genomic data). |
 | `qupath` | QuPath desktop GUI in an XFCE/VNC session (large bioimage / whole-slide data). GPU-capable (StarDist/InstanSeg/WSInfer via DJL). |
 | `blender` | Blender 3D suite desktop GUI in an XFCE/VNC session (software GL on CPU nodes, VirtualGL + Cycles GPU on `gpu-l40s`). |
-| `napari` | napari n-dimensional image viewer in an XFCE/VNC session; bundles cellpose (deep-learning segmentation, GPU-capable). |
+| `napari` | napari n-dimensional image viewer in an XFCE/VNC session; bundles cellpose (deep-learning segmentation, GPU-capable) and napari-spatialdata for 10x Xenium, Atera and Visium data. |
 | `fiji` | Fiji (ImageJ) image-analysis desktop in an XFCE/VNC session; Trainable Weka built in, StarDist/DeepImageJ via update sites. GPU for the 3D Viewer only. |
 | `cellxgene` | cellxgene viewer for an `.h5ad` file (path entered in the form). |
 | `tensorboard` | TensorBoard server for ML training logs (scalars, graphs, embeddings). |
