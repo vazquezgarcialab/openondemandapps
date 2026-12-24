@@ -1,0 +1,9 @@
+---
+name: ChimeraX
+category: Interactive Apps
+subcategory: Data Viewers
+role: batch_connect
+description: |
+  Launch UCSF ChimeraX inside a VNC session on an ERIS Nucleus compute node, to
+  view and analyze molecular structures, AlphaFold models and cryo-EM maps.
+  Free for non-commercial research use only.
