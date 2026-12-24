@@ -74,8 +74,8 @@ app or icon doesn't show up, hard-refresh the page (icons are cached aggressivel
 
 - **Cluster id:** every app declares `cluster: "nucleus"` — this matches the OOD cluster config in
   `/etc/ood/config/clusters.d/*.yml` on the portal host.
-- **Partitions:** forms offer `normal` (default, 1 day), `bigmem` (2 days, ~1 TB), `long` (7 days),
-  `short` (3 h), `interactive` (12 h), and — on the GPU-capable apps — `gpu-l40s` (8 h, NVIDIA L40S) and,
+- **Partitions:** forms offer `interactive` (default, 12 h), `normal` (1 day; often a long queue), `bigmem` (2 days, ~1 TB), `long` (7 days),
+  `short` (3 h), and — on the GPU-capable apps — `gpu-l40s` (8 h, NVIDIA L40S) and,
   for users MGB has granted access, H200 (`gpu-h200`, 12 h).
   Jobs run under the user's SLURM account (QOS `nuc_default`); the forms don't pin an account, so the
   user's default is used.
