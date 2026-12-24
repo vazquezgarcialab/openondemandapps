@@ -46,7 +46,20 @@ else
   echo "No usable GPU -- rendering ChimeraX with Mesa software OpenGL (llvmpipe)"
   export LIBGL_ALWAYS_SOFTWARE=1
   export GALLIUM_DRIVER=llvmpipe
+  # Avoid the shadows that take most of a minute to draw without a GPU.
+  CHIMERAX=(chimerax --script "<%= session.staged_root.join("cpu_lighting.py") %>")
 fi
+
+# Maximize ChimeraX's window each time it (re)appears.
+(
+  while :; do
+    wid="$(wmctrl -lx 2>/dev/null | awk '$3 == "ChimeraX.ChimeraX" {print $1; exit}')"
+    if [ -n "${wid}" ] && [ "${wid}" != "${last_wid:-}" ]; then
+      wmctrl -i -r "${wid}" -b add,maximized_vert,maximized_horz && last_wid="${wid}"
+    fi
+    sleep 2
+  done
+) &
 
 # Keep ChimeraX running: if it is closed, start it again so the VNC desktop is
 # never left empty. Three quick exits in a row stop the loop.

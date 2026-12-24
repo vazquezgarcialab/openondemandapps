@@ -11,7 +11,8 @@ Apptainer image.
 - **Non-commercial research only.** Read the
   [ChimeraX licence](https://www.cgl.ucsf.edu/chimerax/docs/license.html). Commercial use needs a separate
   agreement with UCSF.
-- **Don't pass the image on.** The licence doesn't allow giving the software to third parties. Send
+- **Don't pass the image on.** The licence doesn't allow giving the software to third parties. The
+  shared image is readable by the lab group only; keep it that way. Send
   anyone outside the lab to the ChimeraX website.
 - **UCSF doesn't support this setup.** Its
   [system requirements](https://www.cgl.ucsf.edu/chimerax/system_requirements.html) exclude VNC and
@@ -25,8 +26,17 @@ Apptainer image.
   `/data/vazquez/ondemand/images/chimerax/chimerax.sif`)
 
 **When to pick `gpu-l40s`:** for large complexes, big cryo-EM maps, or if rotating the model feels slow.
-Otherwise use a CPU partition, which draws in software (Mesa llvmpipe). To see which one a session is
+Otherwise use a CPU partition, which draws in software (Mesa llvmpipe).
+Cartoons rotate smoothly there; showing every atom as spheres takes about a second per frame. To see which one a session is
 using, run `graphics driver` in the ChimeraX command line.
+
+## Lighting without a GPU
+
+ChimeraX turns on soft shadows when you open a structure with five or more chains. Without a GPU the first
+frame then takes most of a minute (49 s for PDB 1TUP) and ChimeraX looks frozen. So on CPU nodes
+[`template/cpu_lighting.py`](template/cpu_lighting.py) switches to simple lighting as such a structure
+opens, and says so in the log. Lighting you choose yourself, or that is saved in a session file, is left
+alone. For the shadows, run `lighting soft`, or use `gpu-l40s`.
 
 ## Build the image
 
