@@ -31,11 +31,11 @@ attributes:
     label: "Partition"
     help: "ERIS Nucleus SLURM partition. Wall-time limits differ per partition. Pick `gpu-l40s` for an NVIDIA L40S GPU (48 GB, 2 per node, 8 h max). An H200 option (141 GB, 8 per node, 12 h max) appears only once MGB has granted you access. GPU partitions are reserved for GPU jobs, so at least one GPU is always requested there."
     options:
-      - [ "interactive (12 hours, default)", "interactive", data-max-num-hours: 12,  data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
-      - [ "normal (1 day)",            "normal",      data-max-num-hours: 24,  data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
+      - [ "normal (1 day, default)",   "normal",      data-max-num-hours: 24,  data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
       - [ "bigmem (2 days, ~1TB RAM)", "bigmem",      data-max-num-hours: 48,  data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
       - [ "long (7 days)",             "long",        data-max-num-hours: 168, data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
       - [ "short (3 hours)",           "short",       data-max-num-hours: 3,   data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
+      - [ "interactive (12 hours)",    "interactive", data-max-num-hours: 12,  data-max-num-cores: 96,  data-max-memory: 1000, data-set-num-gpus: 0, data-hide-num-gpus: true ]
       - [ "gpu-l40s (8 hours, NVIDIA L40S)", "gpu-l40s", data-max-num-hours: 8, data-set-num-hours: 8, data-max-num-cores: 128, data-max-memory: 1000, data-min-num-gpus: 1, data-max-num-gpus: 2, data-set-num-gpus: 1 ]
       <%- if h200_allowed -%>
       - [ "H200 (12 hours, NVIDIA H200 141 GB)", "<%= h200_partition %>", data-max-num-hours: 12, data-max-num-cores: 128, data-max-memory: 2000, data-min-num-gpus: 1, data-max-num-gpus: 8, data-set-num-gpus: 1 ]

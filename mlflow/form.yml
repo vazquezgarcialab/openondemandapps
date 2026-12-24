@@ -10,11 +10,11 @@ attributes:
     label: "Partition"
     help: "ERIS Nucleus SLURM partition. Wall-time limits differ per partition."
     options:
-      - [ "interactive (12 hours, default)", "interactive" ]
-      - [ "normal (1 day)",            "normal" ]
+      - [ "normal (1 day, default)",   "normal" ]
       - [ "bigmem (2 days, ~1TB RAM)", "bigmem" ]
       - [ "long (7 days)",             "long" ]
       - [ "short (3 hours)",           "short" ]
+      - [ "interactive (12 hours)",    "interactive" ]
 
   num_cores:
     widget: "number_field"
