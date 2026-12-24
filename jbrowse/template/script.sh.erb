@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+
+# This script runs *inside* the JBrowse container, within the TurboVNC session.
+
+echo "TIMING - Starting main script at: $(date)"
+
+# Drop $HOME entries from PATH so a user's conda/.local binaries (dbus-launch,
+# python, ...) can't hijack the session.
+export PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${HOME}" | paste -sd: -)"
+
+# The app's log goes in the session directory (next to output.log), not $HOME.
+LOG="${PWD}/jbrowse.log"
+
+cd "${HOME}"
+
+# Use the container's own data dirs: the job inherits XDG_DATA_DIRS from the
+# host's environment modules, which hides the image's GTK icons and schemas.
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+
+# Private runtime dir (sockets for D-Bus and Electron).
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+chmod 700 "${XDG_RUNTIME_DIR}"
+
+eval "$(dbus-launch --sh-syntax)"
+export DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+
+# Window manager only (no panel), as in the other single-application VNC apps.
+(
+  export XDG_CONFIG_HOME="<%= session.staged_root.join("config") %>"
+  export XDG_CACHE_HOME="$(mktemp -d)"
+  xfwm4 --compositor=off --sm-client-disable &
+  xsetroot -solid "#D3D3D3"
+) &
+
+# JBrowse offers to update itself on every start, which cannot work from a
+# read-only image. It has no setting for this, but skips the check when CI is set.
+export CI=1
+
+# No GLX on the Xvnc display, so skip Electron's GPU process.
+JBROWSE_ARGS=(--disable-gpu)
+
+# JBrowse opens a session given as its LAST argument, if it ends in .jbrowse.
+SESSION_FILE=<%= context.session_file.to_s.strip.shellescape %>
+SESSION_FILE="${SESSION_FILE/#\~/$HOME}"
+if [ -n "${SESSION_FILE}" ]; then
+  if [ -r "${SESSION_FILE}" ] && [[ "${SESSION_FILE}" == *.jbrowse ]]; then
+    JBROWSE_ARGS+=("${SESSION_FILE}")
+  else
+    echo "Session file is not a readable .jbrowse file, ignoring it: ${SESSION_FILE}"
+    xterm -title "Session file not opened" -e bash -c \
+      'echo "Not a readable .jbrowse file:"; echo "  $1"; echo; echo "JBrowse opened its start screen instead. Press Enter to close."; read -r' _ "${SESSION_FILE}" &
+  fi
+fi
+
+# Maximize JBrowse's window each time it (re)appears, keeping the message above
+# (if shown) in front of it.
+(
+  while :; do
+    wmctrl -r "Session file not opened" -b add,above 2>/dev/null
+    wid="$(wmctrl -lx 2>/dev/null | awk 'tolower($3) ~ /jbrowse/ {print $1; exit}')"
+    if [ -n "${wid}" ] && [ "${wid}" != "${last_wid:-}" ]; then
+      wmctrl -i -r "${wid}" -b add,maximized_vert,maximized_horz && last_wid="${wid}"
+    fi
+    sleep 2
+  done
+) &
+
+# Keep JBrowse running: if it is closed, start it again so the VNC desktop is
+# never left empty. Three quick exits in a row stop the loop and show the log.
+echo "TIMING - Starting JBrowse at: $(date)"
+fails=0
+while :; do
+  start=$(date +%s)
+  jbrowse-desktop "${JBROWSE_ARGS[@]}" >>"${LOG}" 2>&1
+  if [ $(( $(date +%s) - start )) -lt 20 ]; then fails=$((fails + 1)); else fails=0; fi
+  if [ "${fails}" -ge 3 ]; then
+    echo "JBrowse exited 3 times in a row within 20 s -- giving up; see ${LOG}"
+    xterm -title "JBrowse failed to start" -e bash -c 'tail -n 60 "$1"; echo; echo "See $1"; exec bash' _ "${LOG}" &
+    break
+  fi
+  sleep 2
+done
+
+# Keep the desktop alive so the session does not end underneath the user.
+sleep infinity
