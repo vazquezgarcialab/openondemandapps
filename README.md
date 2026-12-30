@@ -18,6 +18,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `blender` | Blender 3D suite desktop GUI in an XFCE/VNC session (software GL on CPU nodes, VirtualGL + Cycles GPU on `gpu-l40s`). |
 | `napari` | napari n-dimensional image viewer in an XFCE/VNC session; bundles cellpose (deep-learning segmentation, GPU-capable) and napari-spatialdata for 10x Xenium, Atera and Visium data. |
 | `fiji` | Fiji (ImageJ) image-analysis desktop in an XFCE/VNC session; Trainable Weka built in, StarDist/DeepImageJ via update sites. GPU for the 3D Viewer only. |
+| `chimerax` | UCSF ChimeraX molecular-structure and cryo-EM map viewer in a VNC session. GPU-capable (VirtualGL). Non-commercial research only (read the app README). |
 | `cellxgene` | cellxgene viewer for an `.h5ad` file (path entered in the form). |
 | `tensorboard` | TensorBoard server for ML training logs (scalars, graphs, embeddings). |
 | `marimo` | marimo reactive Python notebook server (git-friendly `.py` notebooks). GPU-capable. |
@@ -25,7 +26,7 @@ SLURM cluster at Mass General Brigham, served from the portal at
 | `claude_desktop` | Anthropic's Claude desktop app (chat, Claude Code; Cowork where offered) in a VNC session, with `/data` access. Replaces the retired `claude_science` app. |
 | `chatgpt_desktop` | OpenAI's ChatGPT desktop app in a VNC session, with `/data` access. **Trial:** use it for chat only (read the app README). |
 
-`igv`, `jbrowse`, `qupath`, `blender`, `napari`, and `fiji` are **desktop GUI** apps: they use OOD's `vnc` Batch
+`igv`, `jbrowse`, `qupath`, `blender`, `napari`, `fiji`, and `chimerax` are **desktop GUI** apps: they use OOD's `vnc` Batch
 Connect template (TurboVNC + noVNC) and run an Apptainer image that bundles TurboVNC + XFCE + the
 application, rather than the web-server template the other apps use.
 
@@ -58,9 +59,9 @@ git clone https://github.com/vazquezgarcialab/openondemandapps.git ~/ondemand/de
 | `mlflow` | A conda env with `mlflow`; the form defaults to a shared `mlflow_env` |
 | `claude_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/claude-desktop/`. Needs a Claude account (organization SSO works). Tasks run directly on the node with your access; read the app README. |
 | `chatgpt_desktop` | Nothing — shared image at `/data/vazquez/ondemand/images/chatgpt-desktop/`. Needs a ChatGPT account. Trial: chat only, since Codex commands can't be sandboxed on Nucleus; read the app README. |
-| `rstudio`, `igv`, `jbrowse`, `qupath`, `blender`, `napari`, `fiji` | Nothing for lab members — the forms point at **shared images** under `/data/vazquez/ondemand/images/` (group-readable). ✅ |
+| `rstudio`, `igv`, `jbrowse`, `qupath`, `blender`, `napari`, `fiji`, `chimerax` | Nothing for lab members — the forms point at **shared images** under `/data/vazquez/ondemand/images/` (group-readable). ✅ |
 
-The container images are built once and shared at `/data/vazquez/ondemand/images/{rstudio,igv,jbrowse,qupath,blender,napari,fiji}/`,
+The container images are built once and shared at `/data/vazquez/ondemand/images/{rstudio,igv,jbrowse,qupath,blender,napari,fiji,chimerax}/`,
 so lab members need no image setup. Building your own instead? Point the app's **image** field at your
 own `.sif` (see [Building the container images](#building-the-container-images)).
 
@@ -97,6 +98,7 @@ job, at most 2 GPUs, 8 h wall time**, and at most **two running jobs** per user.
 | `rstudio` | CUDA-backed R packages (`torch`, `keras`) |
 | `napari` | cellpose segmentation on the GPU + hardware OpenGL |
 | `fiji` | hardware OpenGL in the 3D Viewer (**not** its deep-learning update sites — see below) |
+| `chimerax` | hardware OpenGL (large structures, cryo-EM maps, soft shadows) |
 | `blender` | Cycles GPU rendering (CUDA/OptiX) + hardware OpenGL |
 | `qupath` | StarDist / InstanSeg / WSInfer via the Deep Java Library |
 | **not offered:** `tensorboard`, `mlflow`, `cellxgene`, `igv`, `jbrowse` | pure viewers / tracking UIs — nothing in them uses a GPU |
@@ -155,7 +157,7 @@ dropdown also drives `data-set-num-gpus` / `data-max-num-hours` / `data-max-num-
 `CUDA_VISIBLE_DEVICES` and the launchers log `nvidia-smi -L` at startup. For CUDA toolkits/cuDNN the
 cluster has modules `CUDA/12.9.0`, `CUDA/13.3.0`, `cuDNN/9.23.0.39-CUDA-13.3.0`.
 
-**Containerized apps** (`rstudio`, `napari`, `fiji`, `blender`, `qupath`) add `apptainer --nv` when —
+**Containerized apps** (`rstudio`, `napari`, `fiji`, `blender`, `qupath`, `chimerax`) add `apptainer --nv` when —
 and only when — a GPU was allocated, bind-mounting the host driver and its userspace libraries into the
 image. RStudio additionally re-exports `CUDA_VISIBLE_DEVICES` into the `rsession` wrapper, since
 `rserver` starts sessions with a stripped environment.
@@ -174,7 +176,7 @@ therefore deliberately does *not* copy QuPath's CUDA-on-`LD_LIBRARY_PATH` trick,
 DJL toward a `cu12` engine that does not exist. Details and an opt-in workaround in
 [`fiji/README.md`](fiji/README.md).
 
-**Hardware OpenGL in the VNC apps.** `napari`, `fiji`, and `blender` render through **VirtualGL's EGL
+**Hardware OpenGL in the VNC apps.** `napari`, `fiji`, `blender`, and `chimerax` render through **VirtualGL's EGL
 back end** (`vglrun -d egl`) on a GPU node — the compute nodes are headless, so VirtualGL's default GLX
 back end has no X server on the GPU to attach to. Verified inside the shared image on `gpu-l40s`:
 
@@ -211,7 +213,7 @@ Each app calls an external backend:
   The launcher sets `MLFLOW_ALLOW_FILE_STORE=true` (MLflow 3.x file-store opt-in) and
   `--allowed-hosts "*"` (so the proxy's Host header passes the DNS-rebinding check); point the tracking
   field at a `sqlite:///…` URI for the model registry.
-- **rstudio / igv / jbrowse / qupath / blender / napari / fiji:** Apptainer images, **shared for the lab** under
+- **rstudio / igv / jbrowse / qupath / blender / napari / fiji / chimerax:** Apptainer images, **shared for the lab** under
   `/data/vazquez/ondemand/images/{app}/` (group-readable; built once, no per-user copy):
   - `rstudio/rstudio-4.6.1.sif` (default) and `rstudio/rstudio-4.4.1.sif` — pulled from
     `docker://rocker/rstudio:<ver>`. R libraries stay
@@ -229,6 +231,9 @@ Each app calls an external backend:
   - `fiji/fiji.sif` — built from [`fiji/container/fiji.def`](fiji/container/fiji.def)
     (TurboVNC + xfwm4 + Fiji/ImageJ + VirtualGL; launched from a writable node-local copy so update
     sites work; software GL on CPU, `vglrun -d egl` on `gpu-l40s`).
+  - `chimerax/chimerax.sif` — built from [`chimerax/container/chimerax.def`](chimerax/container/chimerax.def)
+    (TurboVNC + xfwm4 + ChimeraX 1.13 + VirtualGL). Readable by the lab group only, and the build needs a
+    package downloaded from UCSF by hand; see [`chimerax/README.md`](chimerax/README.md).
 
   The RStudio container bind-mounts `/run/munge`, `/lib64/libmunge.so.2`, `/usr/lib64/slurm` (and
   `/etc/slurm` if present) so `rsession` can submit SLURM jobs. The `igv`/`qupath` apps also require the

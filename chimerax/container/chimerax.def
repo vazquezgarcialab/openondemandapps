@@ -1,0 +1,68 @@
+Bootstrap: docker
+From: ubuntu:24.04
+
+# Apptainer image bundling TurboVNC + VirtualGL + xfwm4 (window manager only) +
+# UCSF ChimeraX for the Open OnDemand `vnc` app on ERIS Nucleus.
+#
+# The ChimeraX package is NOT downloaded here: UCSF distributes it under a
+# licence each licensee accepts. Download the Ubuntu 24.04 package yourself from
+# https://www.cgl.ucsf.edu/chimerax/download.html, then build with its path:
+#   module load Apptainer/1.4.2-1.el9
+#   export APPTAINER_CACHEDIR=/data/vazquez/users/$USER/.apptainer/cache
+#   apptainer build --build-arg deb=/path/to/ucsf-chimerax_1.13ubuntu24.04_amd64.deb \
+#     chimerax-1.13.sif chimerax.def
+
+%arguments
+    deb=ucsf-chimerax_1.13ubuntu24.04_amd64.deb
+    # From https://www.cgl.ucsf.edu/chimerax/data/release-info/production.json
+    sha256=90218e9092f8c2abc67140b6c930397d23ddb208638c2502edb5c2b76f6c4a14
+
+%labels
+    Maintainer Vazquez-Garcia Lab
+    App UCSF ChimeraX for Open OnDemand (VNC)
+
+%files
+    {{ deb }} /opt/chimerax.deb
+
+%post
+    set -eux
+    echo "{{ sha256 }}  /opt/chimerax.deb" | sha256sum -c -
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    # X + VNC runtime deps (perl/xfonts/xkb required by TurboVNC's vncserver)
+    apt-get install -y --no-install-recommends \
+        ca-certificates wget \
+        perl xauth xkb-data x11-xkb-utils xfonts-base \
+        dbus-x11 x11-xserver-utils xterm \
+        xfwm4 xfconf wmctrl \
+        libgl1 libegl1 libglu1-mesa libgl1-mesa-dri libxcb-cursor0 \
+        hicolor-icon-theme adwaita-icon-theme librsvg2-common \
+        fonts-dejavu fontconfig \
+        python3 python3-pip
+
+    # websockify -- the OnDemand `vnc` template proxies the VNC session through it
+    pip3 install --no-cache-dir --break-system-packages websockify
+
+    # TurboVNC -- provides the vncserver/Xvnc the OOD vnc template launches
+    TVNC_VER=3.3.3
+    wget -nv -O /tmp/turbovnc.deb \
+        https://github.com/TurboVNC/turbovnc/releases/download/${TVNC_VER}/turbovnc_${TVNC_VER}_amd64.deb
+    # VirtualGL -- hardware OpenGL on the headless GPU nodes (EGL back end)
+    VGL_VER=3.1.2
+    wget -nv -O /tmp/virtualgl.deb \
+        https://github.com/VirtualGL/virtualgl/releases/download/${VGL_VER}/virtualgl_${VGL_VER}_amd64.deb
+    # ChimeraX's own dependencies come from its package
+    apt-get install -y /tmp/turbovnc.deb /tmp/virtualgl.deb /opt/chimerax.deb
+    rm -f /tmp/turbovnc.deb /tmp/virtualgl.deb /opt/chimerax.deb
+
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+%environment
+    export PATH=/opt/TurboVNC/bin:$PATH
+    # Software-GL variables are set by the launcher, only on the CPU path, so they
+    # don't defeat VirtualGL on GPU nodes.
+
+%test
+    test -x /opt/TurboVNC/bin/vncserver && echo "vncserver present"
+    test -x /opt/VirtualGL/bin/vglrun && echo "vglrun present"
+    command -v chimerax
