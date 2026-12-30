@@ -279,6 +279,23 @@ After installing, check an app end to end:
    Apptainer bind mounts and the job's `output.log` / `rsession.log`.
 3. Confirm `/data/vazquez` is reachable inside each session.
 
+## Automated checks
+
+Every pull request runs [`.github/check_apps.rb`](.github/check_apps.rb) on GitHub Actions. It renders each
+app's form, submit file and scripts and checks that they are valid, that jobs stay within each partition's
+limits, that GPU partitions always request a GPU and others never do, that `script.sh.erb` is executable,
+and that the app is listed in the table at the top of this file. New apps are picked up automatically.
+
+To run it yourself:
+
+```bash
+module load Ruby/3.4.2-GCCcore-13.3.0
+ruby .github/check_apps.rb
+```
+
+It can't reach the cluster, the images or a GPU, so still [launch the app](#verify-a-launch) after changing
+it. When MGB changes a partition, update the limits at the top of that script as well as the forms.
+
 ## System-wide install (admins)
 
 To publish these for everyone instead of per-user, an admin copies the app directories into the OOD
